@@ -7,7 +7,9 @@ the [Notes](../notes) and [Tasks](../tasks) apps share. It creates that
 database when there is none, adopts it when there is, checks its
 integrity at launch and daily, and makes the hourly verified backups.
 Neither app does any of that any more: they open the file it looks after,
-and say so if it is not there.
+and say so if it is not there. The repository also holds the
+**cambio_data agent skill** ([skill/](skill/README.md)): how an AI agent
+reads and changes that same database directly and safely.
 
 It replaces nothing of Apple's. It exists so that the database has one
 keeper, whether or not Notes or Tasks happens to be running.
@@ -35,15 +37,17 @@ make install
 ```
 
 `make install` builds the bundle and copies it to
-`~/Applications/camb.io_db_mgr.app` (per-user; no `sudo`). Re-running it
-replaces the previous copy, stopping and restarting a running one.
+`~/Applications/camb.io_db_mgr.app` (per-user; no `sudo`), and symlinks
+the agent skill to `~/.claude/skills/cambio_data`, where Claude Code
+finds it. Re-running it replaces the previous copy, stopping and
+restarting a running one.
 
 | Command | What it does |
 |---|---|
 | `make` | build `camb.io_db_mgr.app` in the repo root |
 | `make run` | build, then run the daemon on a sandbox database under `dev/data` |
-| `make install` | build, then install to `~/Applications` |
-| `make test` | release checks: a warning-free build, the core tests, the daemon's passes, and the window check |
+| `make install` | build, then install to `~/Applications`; install the skill |
+| `make test` | release checks: a warning-free build, the core tests, the daemon's passes, the window check, and the skill's tests |
 | `make clean` | remove `build/` and the bundle |
 
 See [BUILD.md](BUILD.md) for the toolchain, dependencies and test targets.
@@ -112,6 +116,11 @@ database. Delete that folder only if you mean to lose every note and task.
   unfinished backup folder).
 - **A window, not a Settings tab** — everything the Database section of
   the two apps' Settings used to show, under the coin.
+- **An agent skill for the same file** — `skill/` is the `cambio_data`
+  skill: the schema, the note format, tested SQL recipes, first aid, and
+  Python scripts that change notes and action items exactly as the apps
+  do, so an AI agent manages notes and tasks through the database rather
+  than through the apps. See [skill/README.md](skill/README.md).
 
 The full reference is in [USER_GUIDE.md](USER_GUIDE.md).
 

@@ -9,6 +9,7 @@
 | pkg-config | MacPorts `pkgconf` | `sudo port install pkgconf` |
 | `shared_data` (the shared database module: schema, stamps, location, connections, backups, check) | the repository beside this one | `git clone … shared_data` next to `cambio_db` |
 | `shared_ui` (the tool panel, the copy link, the About panel, formatting) | the repository beside this one | `git clone … shared_ui` next to `cambio_db` |
+| MacPorts `glib2`, Python 3.9+, the `notes` repository (the skill's tests only) | see `skill/BUILD.md` | `sudo port install glib2`; `git clone … notes` next to `cambio_db` |
 
 The Makefile finds `pkg-config` on `PATH` or at `/opt/local/bin/pkg-config`
 and takes SQLite's flags from it. **MacPorts SQLite on purpose:** Notes,
@@ -34,14 +35,15 @@ app.
 |---|---|
 | `make` | builds `camb.io_db_mgr.app` in the repo root; incremental, header dependencies via `-MMD -MP`; the icon set from `icons/coin.png` with `sips` + `iconutil` |
 | `make run` | builds, then runs the daemon in the foreground on `dev/data/shared_data.db` (`CAMBIO_SHARED_DB`), log on the terminal |
-| `make install` | builds; stops a running installed copy (SIGTERM, an ordinary Quit; SIGKILL after 5 s), copies the bundle to `~/Applications`, reopens it if it was running |
+| `make install` | builds; stops a running installed copy (SIGTERM, an ordinary Quit; SIGKILL after 5 s), copies the bundle to `~/Applications`, reopens it if it was running; then `make -C skill install`, the symlink `~/.claude/skills/cambio_data` |
 | `make clean` | removes `build/` and the bundle |
 | `make clean-dev` | removes `dev/` (the sandbox and the test data) |
-| `make test` | the four release checks below; not a dependency of anything else |
+| `make test` | the five release checks below; not a dependency of anything else |
 | `make test-build` | a from-scratch build with zero warnings; `plutil -lint`, executable present, `codesign --verify` |
 | `make test-unit` | `tests/unit/*_test.c`, linked against the core alone |
 | `make test-features` | `tests/features/*_test.c`, the daemon's passes on a scratch database |
 | `make test-ui` | `tests/ui/ui_check.m`: the window built in-process, its chrome asserted, light and dark PNG snapshots in `dev/snapshots/` |
+| `make test-skill` | `make -C skill test`: the agent skill's Python scripts checked against the shared module and the Notes app's own model code (`skill/BUILD.md`) |
 
 Flags: `-O2 -Wall -Wextra -Werror=unguarded-availability`, compiled for
 macOS 14 (`-mmacosx-version-min=14.0`), linked for the build machine's
@@ -94,6 +96,8 @@ src/
 icons/coin.png     the artwork (the .icns is built from it)
 resources/Info.plist
 tests/             check.h, unit/, features/, ui/
+skill/             the cambio_data agent skill: SKILL.md, reference/,
+                   scripts/ (Python), its own Makefile, tests and docs
 ```
 
 ## Platform notes

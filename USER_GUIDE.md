@@ -149,7 +149,7 @@ backup. The policy keys are `backup_enabled`, `backup_interval_min`,
 **Restoring.** Quit camb.io Database Manager, Notes and Tasks; move
 `shared_data.db` (and its `-wal` and `-shm` files, if present) aside;
 copy the chosen backup to `shared_data.db`; start camb.io Database Manager. The
-`shared-data` skill in the `shared_data` repository has the same recipe
+`cambio_data` skill in this repository (`skill/`) has the same recipe
 for an agent.
 
 ## Where things are

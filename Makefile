@@ -4,10 +4,16 @@
 #   make            build camb.io_db_mgr.app
 #   make run        run the daemon on a sandbox database in dev/data
 #   make test       the release checks: test-build test-unit test-features
-#                   test-ui (never part of all/run/install)
-#   make install    install the bundle in ~/Applications
+#                   test-ui test-skill (never part of all/run/install)
+#   make install    install the bundle in ~/Applications and the agent
+#                   skill (skill/) in ~/.claude/skills/cambio_data
 #   make clean      remove build/ and the bundle (dev/ is kept)
 #   make clean-dev  remove dev/ (the sandbox and test data)
+#
+# skill/ is the cambio_data agent skill: how an AI agent reads and changes
+# the database this app keeps.  Its own Makefile builds and tests it
+# (test-skill below runs that); it needs MacPorts glib2 and the notes
+# repository beside this one.
 #
 # Requires the Xcode command-line tools, MacPorts sqlite3 + pkgconf, and
 # the shared_data and shared_ui repositories beside this one.  See BUILD.md.
@@ -118,7 +124,7 @@ UI_OBJS   = $(patsubst src/%.m,build/%.o,$(UI_M_SRCS)) \
 APP_OBJS  = $(CORE_OBJS) $(filter-out build/main.o,$(UI_OBJS))
 DEPS      = $(CORE_OBJS:.o=.d) $(UI_OBJS:.o=.d)
 
-.PHONY: all run test test-build test-unit test-features test-ui install clean clean-dev
+.PHONY: all run test test-build test-unit test-features test-ui test-skill install clean clean-dev
 
 all: $(BUNDLE)
 
@@ -217,6 +223,7 @@ install: all
 	cp -R $(BUNDLE) "$(INSTALL_DIR)/$(BUNDLE)" && \
 	echo "Installed to $(INSTALL_DIR)/$(BUNDLE)" && \
 	if [ $$running = 1 ]; then open "$(INSTALL_DIR)/$(BUNDLE)" && echo "Reopened $(APP_NAME)"; fi
+	@$(MAKE) -s -C skill install
 
 clean:
 	@rm -rf build $(BUNDLE)
@@ -230,7 +237,7 @@ clean-dev:
 # with CAMBIO_SHARED_DB pointing inside it.
 TEST_DATA = $(CURDIR)/dev/test
 
-test: test-build test-unit test-features test-ui
+test: test-build test-unit test-features test-ui test-skill
 	@echo "all release checks passed"
 
 # test-build: a from-scratch build has zero warnings, and the bundle is
@@ -290,3 +297,10 @@ test-ui: $(UI_CHECK)
 	@rm -rf dev/snapshots && mkdir -p dev/snapshots
 	$(call run_tests,$(UI_CHECK),$(CURDIR)/dev/snapshots)
 	@echo "test-ui: ok"
+
+# test-skill: the agent skill's tests (skill/Makefile): its Python scripts
+# checked against this app's shared module and the Notes app's own model
+# code, on staged databases under skill/dev/test/.
+test-skill:
+	@$(MAKE) -C skill test
+	@echo "test-skill: ok"
