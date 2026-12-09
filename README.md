@@ -1,3 +1,5 @@
+> **This repository has moved.** It is now part of [Hermit OS](https://github.com/IANatCAMBIO/hermit_os), in [`apps/hermit_db`](https://github.com/IANatCAMBIO/hermit_os/tree/main/apps/hermit_db). This copy is archived and no longer updated.
+
 # camb.io Database Manager
 
 ![camb.io Database Manager: the coin in the menu bar, and its window](images/screenshot.png)
