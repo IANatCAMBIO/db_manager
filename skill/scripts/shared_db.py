@@ -31,7 +31,7 @@ import urllib.parse
 # ---------------------------------------------------------------------------
 
 APPLICATION_ID = 0x43414D42           # PRAGMA application_id, "CAMB"
-SCHEMA_VERSION = 207                  # PRAGMA user_version
+SCHEMA_VERSION = 211                  # PRAGMA user_version
 BUSY_TIMEOUT_MS = 5000
 
 ENV_VAR = "CAMBIO_SHARED_DB"
@@ -104,6 +104,12 @@ POLL_SECONDS = 1.0                    # apps poll data_version this often
 
 REV_TASKS = "tasks"                   # change_rev rows
 REV_NOTES = "notes"
+REV_BROWSER = "browser"
+
+SITE_DEFAULT = 0                      # browser_site permission columns:
+SITE_ASK = 1                          # 0 = Browser's default for every site
+SITE_ALLOW = 2
+SITE_DENY = 3
 
 SETTING_BACKUP_ENABLED = "backup_enabled"
 SETTING_BACKUP_DIR = "backup_dir"
@@ -643,6 +649,11 @@ def constants():
 
         "SHARED_DB_REV_TASKS": REV_TASKS,
         "SHARED_DB_REV_NOTES": REV_NOTES,
+        "SHARED_DB_REV_BROWSER": REV_BROWSER,
+        "SHARED_DB_SITE_DEFAULT": SITE_DEFAULT,
+        "SHARED_DB_SITE_ASK": SITE_ASK,
+        "SHARED_DB_SITE_ALLOW": SITE_ALLOW,
+        "SHARED_DB_SITE_DENY": SITE_DENY,
         "SHARED_DB_BACKUP_PREFIX": BACKUP_PREFIX,
         "SHARED_DB_BACKUP_TMP_PREFIX": BACKUP_TMP_PREFIX,
         "SHARED_BACKUP_POLL_MIN": BACKUP_POLL_MIN,

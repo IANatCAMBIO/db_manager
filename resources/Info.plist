@@ -27,5 +27,9 @@
     <false/>
     <key>NSRequiresAquaSystemAppearance</key>
     <false/>
+    <!-- Opt out of Liquid Glass on macOS 26: lay out and draw as on macOS 15.
+         Apple's supported per-app switch, so no Ammonia tweak is needed. -->
+    <key>UIDesignRequiresCompatibility</key>
+    <true/>
 </dict>
 </plist>

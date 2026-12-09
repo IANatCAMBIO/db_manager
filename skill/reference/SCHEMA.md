@@ -1,19 +1,19 @@
-# The shared database, schema version 207
+# The shared database, schema version 211
 
-One SQLite file shared by Notes and Tasks.  The DDL lives in exactly one
+One SQLite file shared by Notes, Tasks and Browser.  The DDL lives in exactly one
 place, `shared_data/src/shared_db.c` (`SCHEMA_SQL`); `sqlite3 FILE .schema`
 prints it from a file.  This page says what every object MEANS.
 
 Contents: Identity · Units and conventions · Tags · Notes tables · Tasks
-tables · The link (note_task) · Settings · Change revisions · Views ·
-Triggers · Indexes · Ownership · Invariants
+tables · The link (note_task) · Browser tables · Settings · Change
+revisions · Views · Triggers · Indexes · Ownership · Invariants
 
 ## Identity
 
 | what | value |
 |---|---|
 | `PRAGMA application_id` | `0x43414D42` (1128353090, "CAMB") |
-| `PRAGMA user_version` | `207` (one set of tags for both apps; no folders, no lists; since 201 a task may carry no tag; since 206 a recurring task is never Done — its iterations are logged in `task_completion`; since 207 a schedule is a count of days, weeks, months or years from the due date, every occurrence due at 08:00.  An app opening a file at an older version read-write migrates it in place: a verified backup first, then one transaction — see "The migration from 100" and the steps after it) |
+| `PRAGMA user_version` | `208` (one set of tags for both apps; no folders, no lists; since 201 a task may carry no tag; since 206 a recurring task is never Done — its iterations are logged in `task_completion`; since 207 a schedule is a count of days, weeks, months or years from the due date, every occurrence due at 08:00; since 208 the Browser app's bookmarks, history and per-site choices are here too; since 209 its autofill addresses and cards; since 210 its bookmarks are a tree of folder rows; since 211 each site's camera, microphone, screen-sharing and pop-up permissions.  An app opening a file at an older version read-write migrates it in place: a verified backup first, then one transaction — see "The migration from 100" and the steps after it) |
 | journal mode | WAL (persistent; `-wal` and `-shm` sidecars live beside the file) |
 | default path | `~/Library/Application Support/camb.io/shared_data.db` |
 | path resolution | `$CAMBIO_SHARED_DB` → the one-line pointer file `~/Library/Application Support/camb.io/location` → the default |
@@ -254,6 +254,71 @@ joined on `t.id = nt.task_id`):
 (nt.seen_deleted = 0 AND (t.deleted = 1 OR t.title <> nt.seen_title OR (t.status = 2) <> (nt.seen_done <> 0) OR t.due <> nt.seen_due))
 ```
 
+## Browser tables
+
+The Browser app's data, written and read by Browser alone (since 208).
+Each table has the three `change_rev_<table>_*` triggers raising the
+`'browser'` row, so a second Browser process (or a script) writing is seen
+by the first.
+
+### browser_bookmark
+
+| column | type | meaning |
+|---|---|---|
+One row per bookmark AND per folder (since 210): a folder is a row whose
+`url` is `''`.
+
+| column | type | meaning |
+|---|---|---|
+| id | INTEGER PK AUTOINCREMENT | never reused |
+| title | TEXT '' | what the Bookmarks menu and the Library show; a folder's name |
+| url | TEXT '' | the page; `''` = this row is a folder |
+| position | INTEGER 0 | order among its siblings |
+| created_at | INTEGER 0 | unix seconds |
+| parent_id | INTEGER → browser_bookmark(id) ON DELETE CASCADE | the folder it is in; NULL = the top level.  Deleting a folder deletes everything in it |
+
+Index `idx_browser_bookmark_parent(parent_id, position)`.
+
+### browser_history
+
+ONE row per URL visited (private windows write nothing):
+
+| column | type | meaning |
+|---|---|---|
+| id | INTEGER PK | |
+| url | TEXT NOT NULL UNIQUE, CHECK not blank | the page |
+| title | TEXT '' | the page's last title |
+| visits | INTEGER 1 | how many times |
+| first_visit | INTEGER 0 | unix seconds |
+| last_visit | INTEGER 0 | unix seconds; index `idx_browser_history_last` |
+
+### browser_site
+
+A choice made for one host, `WITHOUT ROWID`; a row exists only while a
+choice differs from the default:
+
+| column | type | meaning |
+|---|---|---|
+| host | TEXT PK, CHECK not blank | the site, lower case, as in the URL |
+| block_ads | INTEGER 1 | 0 = the site is allowed to show ads (the content blocker is off there) |
+| zoom | INTEGER 100 | page zoom in percent |
+| camera, microphone, screen, popups | INTEGER 0, CHECK 0..3 | (since 211) what the site may use: 0 = the default Browser's Settings give every site (`shared_settings` `browser_permission_<column>`: `ask`, `allow` or `deny`; unset = ask, deny for pop-ups), 1 = ask, 2 = allow, 3 = deny (`SITE_*` in `scripts/shared_db.py`) |
+
+### browser_address, browser_card
+
+Form autofill (since 209).  `browser_address`: one saved address,
+`id` INTEGER PK AUTOINCREMENT, then TEXT '' columns `given_name`,
+`family_name`, `organization`, `street` (lines separated by newlines),
+`city`, `region`, `postal_code`, `country`, `email`, `phone`, and
+`created_at` (unix seconds).  `browser_card`: one payment card, `id`
+INTEGER PK AUTOINCREMENT, `holder` TEXT '', `last4` TEXT (CHECK four
+characters), `exp_month` INTEGER (CHECK 1..12), `exp_year` INTEGER (CHECK
+2000..2199), `created_at`.  **The card number is never in the database**:
+Browser keeps it in the login Keychain under the row's id.
+
+Browser's own settings (home page, search engine, which filter lists are
+on) are `shared_settings` keys with the prefix `browser_`.
+
 ## Settings: shared_settings
 
 `key` TEXT PK · `value` TEXT NOT NULL — the backup policy both apps obey:
@@ -283,11 +348,13 @@ only names of exactly the backup shape.
 
 ## Change revisions: change_rev
 
-`change_rev(name TEXT PK, rev INTEGER NOT NULL)` holds two rows, `'tasks'`
-and `'notes'`.  24 triggers `change_rev_<table>_{ins,upd,del}` (none on `note_file`, `cal_task`, `cal_note`) add 1 on
+`change_rev(name TEXT PK, rev INTEGER NOT NULL)` holds three rows,
+`'tasks'`, `'notes'` and `'browser'`.  39 triggers `change_rev_<table>_{ins,upd,del}` (none on `note_file`, `cal_task`, `cal_note`) add 1 on
 every INSERT / UPDATE / DELETE: to `'tasks'` for `tasks`, `attachments`,
 `note_task`, `task_tags`, `task_completion`; to `'notes'` for `notes`, `note_tags`; to BOTH
-for `tags` (an emoji set in one app redraws the other).  They fire for
+for `tags` (an emoji set in one app redraws the other); to `'browser'` for
+`browser_bookmark`, `browser_history`, `browser_site`, `browser_address`,
+`browser_card`.  They fire for
 EVERY writer, so an agent's SQL or script writes bump the revs
 automatically — never update `change_rev` yourself.  Each app refreshes
 only when a rev it depends on changed (Tasks: `tasks`; Notes: `notes`,
@@ -343,7 +410,7 @@ tasks` when it goes from nonzero to 0: the `Recurring` link row is deleted
 **tasks_recur_tag_revive** — `AFTER UPDATE OF deleted ON tasks`, a
 recurring task revived: tagged `Recurring` again.
 
-**change_rev_*** — the 24 revision triggers above.
+**change_rev_*** — the 33 revision triggers above.
 
 ## Indexes
 
@@ -352,7 +419,9 @@ recurring task revived: tagged `Recurring` again.
 `idx_notes_live(updated_at) WHERE trashed
 = 0`, `idx_note_tags_tag(tag_id, note_id)`,
 `idx_task_tags_tag(tag_id, task_id)`, `idx_note_task_note(note_id)`,
-`idx_task_completion_task(task_id)`, plus
+`idx_task_completion_task(task_id)`,
+`idx_browser_bookmark_folder(folder, position)`,
+`idx_browser_history_last(last_visit)`, plus
 the automatic ones for UNIQUE/PK constraints.
 
 ## Ownership — who writes what
@@ -365,7 +434,8 @@ the automatic ones for UNIQUE/PK constraints.
 | tasks: `title` ↔ line text, `status = 2` ↔ struck, `due` ↔ `due <date>` | SHARED, two-way |
 | tasks: everything else (notes, priority, due_time, recurrence, tags after creation, parent_id, subtasks, attachments, scheduling) | Tasks only — Notes never writes them |
 | note_task (incl. seen_*) | Notes (and `notes_lib.py`); Tasks never |
-| shared_settings | both apps (backup policy) |
+| browser_bookmark, browser_history, browser_site, browser_address, browser_card | Browser |
+| shared_settings | every app (the backup policy; Browser's own `browser_*` keys) |
 
 New items get the tag `Action Items` (by the schema); tags given in Tasks
 stick (Notes never writes a task's tags after creation).  Tasks' In
@@ -390,7 +460,7 @@ What `shared_db_check` / `dbcheck.py` verify, and what every writer keeps:
    Notes removed its line, and is left alone.
 6. `notes.title` and `notes.body_text` agree with the content.
 7. After a save, each linked line equals its seen_* (title, done, due).
-8. Both `change_rev` rows exist.
+8. All three `change_rev` rows exist.
 
 **No lost updates.**  Each side writes only what changed on ITS side:
 Tasks writes only the columns the user changed; Notes pushes a field only
@@ -491,3 +561,28 @@ daily, `recur_interval` 1), `recur_unit` is renumbered without them (day
 own start date and time of day) are dropped: the schedule is anchored on
 the due date, which is always the next iteration.
 
+## The migration from 207
+
+208: the Browser app's tables `browser_bookmark`, `browser_history` and
+`browser_site` are created with their indexes and `change_rev` triggers,
+and the `change_rev` row `'browser'` is added.  Nothing else changes.
+
+## The migration from 208
+
+209: Browser's autofill tables `browser_address` and `browser_card` are
+created with their `change_rev` triggers (raising `'browser'`).  Nothing
+else changes.
+
+## The migration from 209
+
+210: `browser_bookmark` becomes a tree.  The table is rebuilt without its
+`folder` column and with `parent_id`; every row keeps its id, and each
+distinct folder path (`"Work / Clients"`) becomes a chain of folder rows
+(`url = ''`), one per level, shared where paths share a prefix, with the
+bookmarks filed under the deepest.  Its index and triggers are recreated.
+
+## The migration from 210
+
+211: `browser_site` gains `camera`, `microphone`, `screen` and `popups`
+(INTEGER, default 0 = the default for every site, CHECK 0..3).  Every
+existing row keeps its other columns.  Nothing else changes.

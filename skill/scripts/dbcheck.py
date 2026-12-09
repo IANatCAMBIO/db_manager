@@ -71,7 +71,8 @@ INVARIANTS = [
     ("change_rev",
      "SELECT printf('change_rev has no row \"%s\"', v.name) FROM (SELECT '"
      + shared_db.REV_TASKS + "' AS name UNION ALL SELECT '"
-     + shared_db.REV_NOTES + "') v WHERE NOT EXISTS (SELECT 1 FROM"
+     + shared_db.REV_NOTES + "' UNION ALL SELECT '"
+     + shared_db.REV_BROWSER + "') v WHERE NOT EXISTS (SELECT 1 FROM"
      " change_rev c WHERE c.name = v.name)"),
 ]
 
